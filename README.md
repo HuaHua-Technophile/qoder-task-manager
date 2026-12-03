@@ -6,9 +6,9 @@
 
 把 Qoder 侧栏里难认的任务标题改成一句以后能搜到的话。先选任务，读完导出的会话，再审阅旧标题与新标题。确认后写回。有些任务还需要换工作区，脚本可以一起处理会话文件、相关项目记忆和产出。
 
-[✏️ 先改一条](#快速开始) · [🗂️ 换工作区](#迁移与工作区) · [🧰 安装](#安装)
+[✏️ 改名](#快速开始) · [🗂️ 迁移](#迁移与工作区) · [🧰 安装](#安装)
 
-[项目网站](https://huahua-technophile.github.io/qoder-task-manager/) · [⬇️ v1.7.2](https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2) · [SkillHub](https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager)
+[站点](https://huahua-technophile.github.io/qoder-task-manager/) · [⬇️ v1.7.2](https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2) · [SkillHub](https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager)
 
 **第一次只选一条。** 用体检和任务列表找到它，导出这段会话并拟一个标题。跑到改名预览时，预期看到一条待导入以及提示「未写入」。确认任务、旧标题和新标题以后，再决定是否应用。
 
