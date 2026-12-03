@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191925">
+  <title>Qoder Task Manager | 本地任务改名、迁移和恢复</title>
+  <meta name="description" content="给 Qoder 本地任务重新命名，或迁到另一个工作区。查看 Windows 命令行的实测改名预览、迁移范围、备份恢复和安装方法。">
+  <link rel="canonical" href="https://huahua-technophile.github.io/qoder-task-manager/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="Qoder Task Manager">
+  <meta property="og:description" content="先看看会改什么，再整理 Qoder 的任务和工作区。">
+  <meta property="og:url" content="https://huahua-technophile.github.io/qoder-task-manager/">
+  <meta property="og:image" content="https://huahua-technophile.github.io/qoder-task-manager/assets/banner.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="380">
+  <meta property="og:image:alt" content="Qoder Task Manager 原仓库横幅，标有两步式重命名、工作区迁移和按对象备份">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="#top"><span class="mark" aria-hidden="true">q›</span><span>Qoder Task Manager</span></a>
+      <nav aria-label="页面栏目">
+        <a href="#rename">任务改名</a><a href="#move">迁移与恢复</a><a href="#install">安装</a>
+      </nav>
+      <a class="repo" href="https://github.com/HuaHua-Technophile/qoder-task-manager">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="intro">
+          <p class="kicker">Windows · Python 3.9+</p>
+          <h1 id="hero-title">给 Qoder 任务<br>换个找得到的标题</h1>
+          <p>从一条会话提取主题和交付结果，先比对新旧标题，再写回本地任务列表。要换工作区时，也能先核对会话和文件的去向。</p>
+          <div class="actions">
+            <a class="button primary" href="#rename">看一遍改名流程 <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="#install">安装选项</a>
+          </div>
+        </div>
+        <figure class="preview">
+          <div class="preview-bar"><span>终端实测</span><span>虚构任务 · 试跑</span></div>
+          <a href="assets/rename-preview.png" aria-label="查看原尺寸的改名试跑输出图">
+            <img src="assets/rename-preview.png" width="1200" height="512" alt="Qoder 实际试跑输出排版图，显示一条虚构任务的新旧标题和未写入状态">
+          </a>
+          <figcaption>预览有 1 条待导入，本次未写入。点图看原尺寸。</figcaption>
+        </figure>
+      </div>
+      <div class="wrap hero-foot">
+        <a href="#rename"><span>标题难找</span>读会话，再改名 <span aria-hidden="true">→</span></a>
+        <a href="#move"><span>任务放错位置</span>先查看迁移计划 <span aria-hidden="true">→</span></a>
+        <a href="#restore"><span>需要撤回批次</span>按备份清单恢复 <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+
+    <section class="paper" id="rename" aria-labelledby="rename-title">
+      <div class="wrap editorial">
+        <div>
+          <h2 id="rename-title">从一条任务开始</h2>
+          <p class="section-lead">先看会话最后交付了什么。用主题和动作起一个可搜索的标题，然后在终端检查这一条任务的变化。</p>
+          <a class="inline-link" href="https://github.com/HuaHua-Technophile/qoder-task-manager/blob/main/README.md#快速开始">读完整的改名示例 <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="steps">
+          <details open>
+            <summary><span>1.</span> 找到会话</summary>
+            <div>
+              <p>运行体检和任务列表。用真实任务的 UUID 或唯一的八位前缀导出会话，这里的 11111111 是虚构示例。</p>
+              <pre><code>python scripts/qoder_sessions.py doctor
+python scripts/qoder_sessions.py list --limit 20
+python scripts/qoder_sessions.py rename --export --ids 11111111 --out ./exp</code></pre>
+            </div>
+          </details>
+          <details>
+            <summary><span>2.</span> 核对标题</summary>
+            <div>
+              <p>读导出的会话并填写 <code>titles.json</code>。试跑时同时看任务 ID、旧标题、新标题和跳过原因。</p>
+              <p>CLI 在本地导出文本。如果交给 Agent 阅读，文本会按该宿主配置处理，可能发送给外部模型服务。</p>
+              <pre><code>python scripts/qoder_sessions.py rename --import ./titles.json --require-prefix</code></pre>
+              <a class="inline-link" href="assets/rename-preview.png">打开本页使用的试跑实测图 <span aria-hidden="true">↗</span></a>
+            </div>
+          </details>
+          <details>
+            <summary><span>3.</span> 写入后复查</summary>
+            <div>
+              <p>确认计划后，在同一条导入命令后加 <code>--apply</code>。保存命令报告里的备份路径，重启 Qoder 后回到任务侧栏核对。</p>
+              <p>导出包含用户与助手的文本轮次。默认每条用户消息最多 4,000 字符，每条助手消息最多 1,500 字符，可按参数扩大。</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="scope" id="move" aria-labelledby="move-title">
+      <div class="wrap">
+        <div class="scope-title">
+          <h2 id="move-title">搬哪些数据，<br>怎么撤回</h2>
+          <p class="section-lead">Qoder 的任务归属和会话文件都可能受影响。先找到本机目标工作区，核对准备处理的对象和路径。</p>
+        </div>
+        <div class="scope-grid">
+          <article>
+            <h3>迁到另一工作区</h3>
+            <p>默认迁移任务归属和会话文件，以及能定位的项目记忆与产出。只想改数据库中的归属时，可用 <code>--metadata-only</code>。</p>
+            <p>在技能目录先试跑。<code>Archive</code> 是示例工作区名。</p>
+            <pre><code>python scripts/qoder_sessions.py workspace list
+python scripts/qoder_sessions.py move --to Archive --ids 11111111</code></pre>
+            <p>确认预览和路径后加 <code>--apply</code>。迁移完成后，从目标工作区重开任务并核对会话里的引用。</p>
+            <a class="inline-link" href="https://github.com/HuaHua-Technophile/qoder-task-manager/blob/main/README.md#迁移与工作区">查看迁移范围与回归检查 <span aria-hidden="true">↗</span></a>
+          </article>
+          <article id="restore">
+            <h3>撤回单条或整批</h3>
+            <p>保存脚本返回的备份路径。用 <code>--manifest</code> 处理单条改动，用 <code>--batch</code> 处理一个批次。试跑也需要 <code>--yes</code>，确认恢复计划才加 <code>--apply</code>。</p>
+            <pre><code>python scripts/qoder_sessions.py rollback --batch ./batch.json --yes</code></pre>
+            <p>整库快照恢复会覆盖数据库文件，操作前先退出 Qoder。</p>
+            <a class="inline-link" href="https://github.com/HuaHua-Technophile/qoder-task-manager/blob/main/skills/qoder-task-manager/SKILL.md">查看备份和恢复的参数 <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="paper" id="install" aria-labelledby="install-title">
+      <div class="wrap install">
+        <div>
+          <h2 id="install-title">装好以后，先跑体检</h2>
+          <p class="section-lead">Windows、Python 3.9 或更新版本，以及一份已经有本机任务的 Qoder 数据。用 WorkBuddy 或其它宿主加载时，脚本仍然管理 Qoder 任务。</p>
+        </div>
+        <div class="install-grid">
+          <article>
+            <h3>GitHub 发行版</h3>
+            <p>v1.7.2 提供两种 ZIP。<code>-dir</code> 包内已有同名技能目录，<code>-root</code> 解压后直接得到 <code>SKILL.md</code> 等文件。</p>
+            <a class="button primary" href="https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2">查看官方发行 <span aria-hidden="true">↗</span></a>
+          </article>
+          <article>
+            <h3>SkillHub 与手动安装</h3>
+            <p>跟随宿主的技能安装方式。安装后从技能目录执行 <code>python scripts/qoder_sessions.py doctor</code>，核对数据库和目录。</p>
+            <div class="actions">
+              <a class="inline-link" href="https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager">SkillHub 页面 <span aria-hidden="true">↗</span></a>
+              <a class="inline-link" href="https://github.com/HuaHua-Technophile/qoder-task-manager/blob/main/skills/qoder-task-manager/references/install.md">查看安装参考 <span aria-hidden="true">↗</span></a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <div class="wrap editorial">
+        <div>
+          <h2 id="faq-title">几个常见问题</h2>
+          <p class="section-lead">试跑前，确认任务和目录都在预期范围内。</p>
+        </div>
+        <div class="steps">
+          <details>
+            <summary>列表里看得到，为什么无法迁移？</summary>
+            <div><p>来自其他设备的影子任务仅供查看。用 <code>list --include-peer</code> 后，状态列会标记「影子」。<code>workspace list</code> 的设备列可核对目标是否本机。</p></div>
+          </details>
+          <details>
+            <summary>换一个数据库路径，就能隔离试跑吗？</summary>
+            <div><p>把数据库、会话目录、备份位置和工作区根目录都指向独立的测试路径。仓库测试会创建这些临时目录，可以从测试开始。</p><a class="inline-link" href="https://github.com/HuaHua-Technophile/qoder-task-manager/blob/main/README.md#在隔离环境里演练">在隔离环境里演练 <span aria-hidden="true">↗</span></a></div>
+          </details>
+          <details>
+            <summary>Qoder 正在运行时可以写入吗？</summary>
+            <div><p>对默认库做常规写入时，可以加 <code>--require-closed</code>，要求先退出 Qoder。整库快照恢复前要退出。</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <div>Qoder Task Manager <small>由 HuaHua-Technophile 维护</small></div>
+      <div><a href="https://github.com/HuaHua-Technophile/qoder-task-manager/blob/main/LICENSE">MIT 许可</a><a href="#top">返回顶部 <span aria-hidden="true">↑</span></a></div>
+    </div>
+  </footer>
+</body>
+</html>
