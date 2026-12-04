@@ -1,22 +1,34 @@
-# Qoder Task Manager
+<a name="qoder-task-manager"></a>
+
+# 🗃️ Qoder Task Manager
 
 <p align="center">
   <a href="https://huahua-technophile.github.io/qoder-task-manager/"><img src="skills/qoder-task-manager/assets/banner-1280.png" width="960" alt="Qoder Task Manager · Qoder 本地任务与工作区管理"></a>
 </p>
 
-把 Qoder 侧栏里难认的任务标题改成一句以后能搜到的话。先选任务，读完导出的会话，再审阅旧标题与新标题。确认后写回。有些任务还需要换工作区，脚本可以一起处理会话文件、相关项目记忆和产出。
+**给 Qoder 的本机任务换上以后能搜到的标题。** 从一条会话导出开始，先核对旧标题和新标题，再决定是否写回。要换工作区时，也可以一起处理会话文件、项目记忆和相关产出。
 
-[✏️ 改名](#快速开始) · [🗂️ 迁移](#迁移与工作区) · [🧰 安装](#安装)
+<p align="center">
+  <a href="#快速开始">看一条改名</a> · <a href="#迁移与工作区">迁移工作区</a> · <a href="#安装">安装</a>
+  <br>
+  <a href="https://huahua-technophile.github.io/qoder-task-manager/">项目站点</a> · <a href="https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2">发行版 v1.7.2</a> · <a href="https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager">SkillHub</a>
+</p>
 
-[站点](https://huahua-technophile.github.io/qoder-task-manager/) · [⬇️ v1.7.2](https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2) · [SkillHub](https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager)
+<p align="center">
+  <a href="docs/showcase/rename-preview.png"><img src="docs/showcase/rename-preview.png" width="960" alt="Qoder CLI 的虚构任务试跑，依次显示原有标题、待写入的标题和未写入状态。"></a>
+  <br><sub>实际 CLI 输出 · 使用独立的虚构任务 · 点击查看原图</sub>
+</p>
 
-**第一次只选一条。** 用体检和任务列表找到它，导出这段会话并拟一个标题。跑到改名预览时，预期看到一条待导入以及提示「未写入」。确认任务、旧标题和新标题以后，再决定是否应用。
+> [!TIP]
+> 第一次只选一条。试跑应列出一条待导入任务，并显示「未写入」。认准任务 ID，再核对旧标题与新标题。
 
-Windows 上运行，使用 Python 3.9+ 和标准库。需要一个已经在本机产生任务的 Qoder 客户端。WorkBuddy、Qoder 或其他能加载 `SKILL.md` 的宿主都可以调用这份技能，管理的始终是 Qoder 数据。
+Windows · Python 3.9+。需要一个本机已产生任务的 Qoder 客户端。WorkBuddy、Qoder 或其他能加载 SKILL.md 的宿主都可以调用该技能，处理的数据始终来自 Qoder。
 
-> A Windows skill for auditing, renaming, and moving local Qoder tasks. Review the proposed changes before writing, then use the saved manifests if you need to restore a task.
+> Inspect, rename and move local Qoder tasks. Preview proposed changes first, then keep the save manifest for restoration.
 
-## 为什么需要它
+<a name="为什么需要它"></a>
+
+## 🤔 为什么需要它
 
 会话开头可能只是「帮我查一下这个问题」，最后却交付了一个能复用的报告。用开头做标题，隔几天回列表容易找不到。整理的重点是读懂最后的成果，再用主题和动作给任务一个稳定的名字。
 
@@ -28,15 +40,19 @@ Windows 上运行，使用 Python 3.9+ 和标准库。需要一个已经在本�
 | 用虚构数据先验证整个操作 | [在隔离环境里演练](#在隔离环境里演练) |
 | 查询字段、输出、恢复选项 | [命令总览](#命令总览) · [文档](#文档) |
 
-## 工作流
+<a name="工作流"></a>
+
+## 🔀 工作流
 
 ~~~mermaid
-flowchart LR
-    A["选定本机任务"] --> B["导出会话"]
-    B --> C["准备 titles.json"]
-    C --> D["试跑，核对旧标题和新标题"]
-    D --> E["确认后写入并保留备份"]
-    E --> F["重启 Qoder 后验收"]
+flowchart TD
+    accTitle: Qoder 单条任务的改名流程
+    A["① 选中一条任务并导出会话"] --> B["② 拟定标题，保存 titles.json"]
+    B --> C["③ 试跑，核对任务和旧 / 新标题"]
+    C --> D{"确认写入？"}
+    D -->|先不改| E["保留试跑结果"]
+    D -->|确认| F["写回并保留备份"]
+    F --> G["重新打开 Qoder，核对标题"]
 ~~~
 
 例如，下面这条是从测试夹具构造的虚构任务：
@@ -47,7 +63,9 @@ flowchart LR
 
 打开导出的文本，把目标、后续变更和最终落点都读一遍。导出包含用户和助手的文本轮次，默认每条用户消息保留 4,000 字符，每条助手消息保留 1,500 字符。超长消息保留开头和结尾，并标明中间省略的字数。工具调用只有摘要，实际产出可以回到原会话核对。需要更多上下文可以调 `--user-cap` / `--assist-cap`。批量处理时用 `--shards` 按文本长度分组，让每组阅读量接近。
 
-## 安装
+<a name="安装"></a>
+
+## 📦 安装
 
 从 [v1.7.2 发行版](https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2)取包。`-dir` 解压后带一个 `qoder-task-manager/` 目录，适合放入宿主的技能目录。`-root` 解压后直接出现 `SKILL.md` 等文件，适合先建好同名目录或接收技能根目录内容的导入器。
 
@@ -63,7 +81,9 @@ python install.py --to "$env:USERPROFILE/.qoder/skills"
 
 安装以后，在技能目录里先跑 `python scripts/qoder_sessions.py --version`，再跑 `doctor`。如果宿主还没有列出技能，先核对目录名和 `SKILL.md` 中的 `name`，再让宿主重新加载。
 
-## 快速开始
+<a name="快速开始"></a>
+
+## 🚀 快速开始
 
 以下命令从已安装的技能目录运行。先用自己的一个本地任务练习，替换示例中的任务 ID。若只想体验流程，可以跳到[隔离演练](#在隔离环境里演练)。
 
@@ -91,13 +111,15 @@ python scripts/qoder_sessions.py rename --export --ids 11111111 --out ./exp
 python scripts/qoder_sessions.py rename --import ./titles.json --require-prefix
 ~~~
 
-<a href="docs/showcase/rename-preview.png"><img src="docs/showcase/rename-preview.png" width="860" alt="虚构任务的 Qoder CLI 实际改名预览，显示旧标题、候选标题和未写入状态"></a>
+这一条虚构任务的终端输出见[首屏试跑原图](docs/showcase/rename-preview.png)。
 
 这张图保留了上面命令针对虚构任务的实际输出。点图可看原尺寸。
 
 先核对计划里的 ID、旧标题、新标题和跳过原因。一个标题已经合适时可能列入 `[SAME]`，应用后仅更新判断留痕及相应的标题来源记录。确定要写入时，给同一命令加 `--apply`。操作默认库时，可以同时加 `--require-closed`，等 Qoder 退出后再写。完成后重新打开 Qoder 检查侧栏，并保存终端回报的备份路径。
 
-## 挂定时任务（增量重命名）
+<a name="挂定时任务增量重命名"></a>
+
+## 🕒 挂定时任务（增量重命名）
 
 `--pending` 可以减少每轮要读的文本。从上次确认后再有对话的任务和标题仍未定稿的任务开始。
 
@@ -117,7 +139,9 @@ python scripts/qoder_sessions.py rename --import ./exp/titles.json --require-pre
 
 判断记录保存在 `extra_json.qoderCm` 的 `title`、`renamedAt` 和 `by` 字段。增量导出时可加 `--respect-manual` 跳过能识别出的手工改名。诊断分片和候选错配时，先看 [Agent 分片手册](skills/qoder-task-manager/references/subagent-playbook.md)。
 
-## 迁移与工作区
+<a name="迁移与工作区"></a>
+
+## 🗂️ 迁移与工作区
 
 从 Qoder 的任务侧栏还要能打开会话和相关文件。迁移时先核对任务 ID、当前工作区和目标工作区的根路径。在 `workspace list` 的设备列确认目标是本机工作区。
 
@@ -138,7 +162,9 @@ python scripts/qoder_sessions.py move --to Archive --ids 11111111
 
 默认迁移会尝试为产出保留旧路径的硬链接。核验时从目标工作区重开任务，再点原会话里的产出链接。跨卷等无法创建硬链接的情形要看运行报告。同名产出文件先备份。若用 `workspace retarget` 修改根路径，项目目录仍需另外核对。工作区删除是带 `--yes` 的软删除，涉及该工作区任务，请检查计划后再决定。
 
-## 写回后怎么验收
+<a name="写回后怎么验收"></a>
+
+## ✅ 写回后怎么验收
 
 | 刚完成的操作 | 先查看 | 再核对 |
 | --- | --- | --- |
@@ -149,7 +175,9 @@ python scripts/qoder_sessions.py move --to Archive --ids 11111111
 保留这次的备份路径。如果只改错一个标题，用对应的单条清单。批量回退时优先复查那一批的 `batch.json`，先看包含哪些对象。需要恢复整库时，先通过 `backup --list` 核对要用的文件和时间，退出 Qoder 后再操作。
 
 
-## 在隔离环境里演练
+<a name="在隔离环境里演练"></a>
+
+## 🧪 在隔离环境里演练
 
 从仓库根目录可运行测试夹具。测试为每个用例创建临时 SQLite、会话目录、工作区根路径和备份目录，覆盖改名、迁移与回滚。
 
@@ -167,7 +195,9 @@ python scripts/qoder_sessions.py --db ./sandbox/db/main.sqlite --qoder-home ./sa
 
 CLI 会把会话文本导出到指定的本地目录。后续如果请使用远程模型的宿主拟标题，宿主可能把读到的文本发送给所选服务。先选定适合交给该宿主的会话。
 
-## 命令总览
+<a name="命令总览"></a>
+
+## ⌨️ 命令总览
 
 | 命令 | 用途与写入时机 |
 | --- | --- |
@@ -182,18 +212,24 @@ CLI 会把会话文本导出到指定的本地目录。后续如果请使用远�
 
 命令支持 `--json` 输出，具体字段与空结果形式见[版本记录](skills/qoder-task-manager/CHANGELOG.md)。
 
-## 安全设计
+<a name="安全设计"></a>
+
+## 🛡️ 安全设计
 
 - **先看改动范围。** 影子任务只供检查，写操作针对本机任务。脚本保留任务正文和全局记忆，通常也不需要处理 FTS 索引。
 - **按行和文件留档。** 写操作备份涉及的对象。批量按任务执行，个别失败后要看成功、失败和跳过计数。破坏性操作额外产生整库快照，默认保留最近十份。
 - **按需要恢复。** `rollback --manifest` 对应单条记录，`rollback --batch` 对应一次批处理。试跑也需要 `--yes` 确认，实际恢复另加 `--apply`。带 `--backup` 的整库恢复会覆盖数据库文件，务必先退出 Qoder，并确认快照与当前工作区对应。
 - **重启后检查。** 常规数据库写入允许 Qoder 运行时进行，并有 `--require-closed` 可选。确认改动时，重启后再打开侧栏和一条受影响任务。
 
-## 开发
+<a name="开发"></a>
+
+## 🧰 开发
 
 从 [DEVELOPMENT.md](DEVELOPMENT.md)进入开发流程。版本号以 [CLI 脚本](skills/qoder-task-manager/scripts/qoder_sessions.py)为准，`SKILL.md` 声明和打包回退值同步检查。发布工作流从 `v*` 标签触发，运行测试、打包并发布 GitHub Release 和 SkillHub。
 
-## 文档
+<a name="文档"></a>
+
+## 📚 文档
 
 | 想查什么 | 文档 |
 | --- | --- |
@@ -205,17 +241,23 @@ CLI 会把会话文本导出到指定的本地目录。后续如果请使用远�
 | 版本变化与当前渠道 | [版本记录](skills/qoder-task-manager/CHANGELOG.md) · [发布说明](skills/qoder-task-manager/PUBLISHING.md) |
 | 测试夹具及核验点 | [端到端测试](skills/qoder-task-manager/tests/test_qoder_sessions.py) |
 
-## 环境要求
+<a name="环境要求"></a>
+
+## 💻 环境要求
 
 Windows、Python 3.9+，已登录且产生过任务的 Qoder。默认会探测 Qoder 的 SQLite 数据库，常见位置是 `%APPDATA%\com.qoder.app.stable\main.sqlite`。读列表需要文件读取权限，写入、迁移、恢复还需要对应目录的写权限。
 
-## 已知限制
+<a name="已知限制"></a>
+
+## 🔎 已知限制
 
 - 另一设备的影子任务可以在列表中检查，本工具拒绝改写。
 - 工作区的内部标识可能是哈希或 UUID，迁移时优先复用目标已有值，新工作区退回 UUID。细节见[存储说明](skills/qoder-task-manager/references/qoder-storage.md)。
 - 若数据目录对应外接盘或另一设备，体检可能发现不可达的路径。先检查路径再处理迁移。
 
-## 发布
+<a name="发布"></a>
+
+## 📤 发布
 
 | 渠道 | 入口 |
 | --- | --- |
@@ -226,7 +268,9 @@ Windows、Python 3.9+，已登录且产生过任务的 Qoder。默认会探测 Q
 
 v1.7.2 调整了发行包的技能元数据。改名、迁移和恢复行为沿用 1.7.1，差异可在[版本记录](skills/qoder-task-manager/CHANGELOG.md)核对。
 
-## License
+<a name="license"></a>
+
+## 📜 License
 
 [MIT](LICENSE)
 
