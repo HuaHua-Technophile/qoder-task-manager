@@ -2,8 +2,37 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <meta name="darkreader-lock">
+  <meta name="color-scheme" content="only light">
+  <meta name="theme-color" content="#ffffff">
+  <script>
+    (() => {
+      const key = 'appearance:' + location.pathname.replace(/index[.]html$/, '');
+      const media = matchMedia('(prefers-color-scheme: dark)');
+      let mode;
+      try { mode = localStorage.getItem(key); } catch {}
+      if (!['light', 'dark'].includes(mode)) mode = 'auto';
+      function apply() {
+        const dark = mode === 'auto' ? media.matches : mode === 'dark';
+        document.documentElement.dataset.scheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name=color-scheme]').content = dark ? 'dark' : 'only light';
+        document.querySelector('meta[name=theme-color]').content = dark ? '#151719' : '#ffffff';
+      }
+      apply();
+      media.addEventListener('change', apply);
+      document.addEventListener('DOMContentLoaded', () => {
+        const select = document.getElementById('appearance');
+        select.value = mode;
+        select.hidden = false;
+        select.addEventListener('change', () => {
+          mode = select.value;
+          try { localStorage.setItem(key, mode); } catch {}
+          apply();
+        });
+      });
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#191925">
   <title>Qoder Task Manager | 本地任务改名、迁移和恢复</title>
   <meta name="description" content="给 Qoder 本地任务重新命名，或迁到另一个工作区。查看 Windows 命令行的实测改名预览、迁移范围、备份恢复和安装方法。">
   <link rel="canonical" href="https://huahua-technophile.github.io/qoder-task-manager/">
@@ -19,7 +48,7 @@
   <meta property="og:image:alt" content="Qoder Task Manager 原仓库横幅，标有两步式重命名、工作区迁移和按对象备份">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/icon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=scheme1">
 </head>
 <body id="top">
   <a class="skip" href="#main">跳到正文</a>
@@ -28,6 +57,7 @@
       <a class="brand" href="#top"><span class="mark" aria-hidden="true">q›</span><span>Qoder Task Manager</span></a>
       <nav aria-label="页面栏目">
         <a href="#rename">任务改名</a><a href="#move">迁移与恢复</a><a href="#install">安装</a>
+        <select hidden id="appearance" aria-label="配色"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select>
       </nav>
       <a class="repo" href="https://github.com/HuaHua-Technophile/qoder-task-manager">GitHub <span aria-hidden="true">↗</span></a>
     </div>
