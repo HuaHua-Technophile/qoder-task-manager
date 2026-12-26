@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://huahua-technophile.github.io/qoder-task-manager/"><img src="skills/qoder-task-manager/assets/banner-1280.png" width="960" alt="Qoder Task Manager · Qoder 本地任务与工作区管理"></a>
+  <a href="https://huahua-technophile.github.io/qoder-task-manager/"><img src="https://cdn.jsdelivr.net/gh/HuaHua-Technophile/qoder-task-manager@main/skills/qoder-task-manager/assets/banner-1280.png" width="960" alt="Qoder Task Manager · Qoder 本地任务与工作区管理"></a>
 </p>
 
 <h1 align="center"><a name="qoder-task-manager"></a><a name="️-qoder-task-manager"></a>🗃️ Qoder Task Manager</h1>
