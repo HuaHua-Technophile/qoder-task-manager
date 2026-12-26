@@ -10,10 +10,11 @@
   <a href="#guide-9"><img alt="Qoder CLI" src="https://img.shields.io/badge/Qoder%20CLI-7250bd?style=flat-square"></a>
 </div>
 
-<table>
-<tr><td>
+<div align="center">
 
 **给 Qoder 的本机任务换上以后能搜到的标题。** 从一条会话导出开始，先核对旧标题和新标题，再决定是否写回。要换工作区时，也可以一起处理会话文件、项目记忆和相关产出。
+
+</div>
 
 <p align="center">
   <a href="#快速开始">看一条改名</a> · <a href="#迁移与工作区">迁移工作区</a> · <a href="#安装">安装</a>
@@ -21,11 +22,8 @@
   <a href="https://huahua-technophile.github.io/qoder-task-manager/">项目站点</a> · <a href="https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2">发行版 v1.7.2</a> · <a href="https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager">SkillHub</a>
 </p>
 
-</td></tr>
-</table>
-
 <p align="center">
-  <a href="docs/showcase/rename-preview.png"><img src="docs/showcase/rename-preview.png" width="960" alt="Qoder CLI 的虚构任务试跑，依次显示原有标题、待写入的标题和未写入状态。"></a>
+  <a href="https://cdn.jsdelivr.net/gh/HuaHua-Technophile/qoder-task-manager@main/docs/showcase/rename-preview.png"><img src="https://cdn.jsdelivr.net/gh/HuaHua-Technophile/qoder-task-manager@main/docs/showcase/rename-preview.png" width="960" alt="Qoder CLI 的虚构任务试跑，依次显示原有标题、待写入的标题和未写入状态。"></a>
   <br><sub>实际 CLI 输出 · 使用独立的虚构任务 · 点击查看原图</sub>
 </p>
 
@@ -123,7 +121,7 @@ python scripts/qoder_sessions.py rename --export --ids 11111111 --out ./exp
 python scripts/qoder_sessions.py rename --import ./titles.json --require-prefix
 ~~~
 
-这一条虚构任务的终端输出见[首屏试跑原图](docs/showcase/rename-preview.png)。
+这一条虚构任务的终端输出见[首屏试跑原图](https://cdn.jsdelivr.net/gh/HuaHua-Technophile/qoder-task-manager@main/docs/showcase/rename-preview.png)。
 
 这张图保留了上面命令针对虚构任务的实际输出。点图可看原尺寸。
 
@@ -289,4 +287,3 @@ v1.7.2 调整了发行包的技能元数据。改名、迁移和恢复行为沿�
 ## 📜 License
 
 [MIT](LICENSE)
-
