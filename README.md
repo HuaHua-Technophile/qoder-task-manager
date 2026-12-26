@@ -1,10 +1,17 @@
-<a name="qoder-task-manager"></a>
-
-# 🗃️ Qoder Task Manager
-
 <p align="center">
   <a href="https://huahua-technophile.github.io/qoder-task-manager/"><img src="skills/qoder-task-manager/assets/banner-1280.png" width="960" alt="Qoder Task Manager · Qoder 本地任务与工作区管理"></a>
 </p>
+
+<h1 align="center"><a name="qoder-task-manager"></a><a name="️-qoder-task-manager"></a>🗃️ Qoder Task Manager</h1>
+
+<div align="center">
+  <a href="#guide-13"><img alt="Windows" src="https://img.shields.io/badge/Windows-6252ac?style=flat-square"></a>
+  <a href="#guide-3"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python%203.9%2B-087c90?style=flat-square"></a>
+  <a href="#guide-9"><img alt="Qoder CLI" src="https://img.shields.io/badge/Qoder%20CLI-7250bd?style=flat-square"></a>
+</div>
+
+<table>
+<tr><td>
 
 **给 Qoder 的本机任务换上以后能搜到的标题。** 从一条会话导出开始，先核对旧标题和新标题，再决定是否写回。要换工作区时，也可以一起处理会话文件、项目记忆和相关产出。
 
@@ -13,6 +20,9 @@
   <br>
   <a href="https://huahua-technophile.github.io/qoder-task-manager/">项目站点</a> · <a href="https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2">发行版 v1.7.2</a> · <a href="https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager">SkillHub</a>
 </p>
+
+</td></tr>
+</table>
 
 <p align="center">
   <a href="docs/showcase/rename-preview.png"><img src="docs/showcase/rename-preview.png" width="960" alt="Qoder CLI 的虚构任务试跑，依次显示原有标题、待写入的标题和未写入状态。"></a>
@@ -64,6 +74,8 @@ flowchart TD
 打开导出的文本，把目标、后续变更和最终落点都读一遍。导出包含用户和助手的文本轮次，默认每条用户消息保留 4,000 字符，每条助手消息保留 1,500 字符。超长消息保留开头和结尾，并标明中间省略的字数。工具调用只有摘要，实际产出可以回到原会话核对。需要更多上下文可以调 `--user-cap` / `--assist-cap`。批量处理时用 `--shards` 按文本长度分组，让每组阅读量接近。
 
 <a name="安装"></a>
+
+<a name="guide-3"></a>
 
 ## 📦 安装
 
@@ -197,6 +209,8 @@ CLI 会把会话文本导出到指定的本地目录。后续如果请使用远�
 
 <a name="命令总览"></a>
 
+<a name="guide-9"></a>
+
 ## ⌨️ 命令总览
 
 | 命令 | 用途与写入时机 |
@@ -242,6 +256,8 @@ CLI 会把会话文本导出到指定的本地目录。后续如果请使用远�
 | 测试夹具及核验点 | [端到端测试](skills/qoder-task-manager/tests/test_qoder_sessions.py) |
 
 <a name="环境要求"></a>
+
+<a name="guide-13"></a>
 
 ## 💻 环境要求
 
