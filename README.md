@@ -19,7 +19,7 @@
 <p align="center">
   <a href="#快速开始">看一条改名</a> · <a href="#迁移与工作区">迁移工作区</a> · <a href="#安装">安装</a>
   <br>
-  <a href="https://huahua-technophile.github.io/qoder-task-manager/">项目站点</a> · <a href="https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2">发行版 v1.7.2</a> · <a href="https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager">SkillHub</a>
+  <a href="https://huahua-technophile.github.io/qoder-task-manager/">项目站点</a> · <a href="https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.3">发行版 v1.7.3</a> · <a href="https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager">SkillHub</a>
 </p>
 
 <p align="center">
@@ -77,7 +77,7 @@ flowchart TD
 
 ## 📦 安装
 
-从 [v1.7.2 发行版](https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2)取包。`-dir` 解压后带一个 `qoder-task-manager/` 目录，适合放入宿主的技能目录。`-root` 解压后直接出现 `SKILL.md` 等文件，适合先建好同名目录或接收技能根目录内容的导入器。
+从 [v1.7.3 发行版](https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.3)取包。`-dir` 解压后带一个 `qoder-task-manager/` 目录，适合放入宿主的技能目录。`-root` 解压后直接出现 `SKILL.md` 等文件，适合先建好同名目录或接收技能根目录内容的导入器。
 
 也可以从仓库安装，以下命令在仓库根目录执行。
 
@@ -275,7 +275,7 @@ Windows、Python 3.9+，已登录且产生过任务的 Qoder。默认会探测 Q
 
 | 渠道 | 入口 |
 | --- | --- |
-| GitHub | [v1.7.2 发行版](https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.2)，含 `-dir` 与 `-root` 两种 ZIP |
+| GitHub | [v1.7.3 发行版](https://github.com/HuaHua-Technophile/qoder-task-manager/releases/tag/v1.7.3)，含 `-dir` 与 `-root` 两种 ZIP |
 | SkillHub | [技能详情](https://skillhub.cn/skills/user_3c4d2464/qoder-task-manager) |
 | WorkBuddy 开放平台 | [发布控制台](https://open.workbuddy.cn/skill/all)，由维护者手动更新 `-dir` 包 |
 | 其他目录或宿主 | 从 [GitHub 仓库](https://github.com/HuaHua-Technophile/qoder-task-manager)安装，渠道状态见[发布说明](skills/qoder-task-manager/PUBLISHING.md) |

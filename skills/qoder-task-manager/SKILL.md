@@ -20,7 +20,7 @@ examples_en:
   - "Set up a daily job that keeps Qoder task titles tidy"
   - "Move all NAS-related tasks into the NAS workspace, files included"
 author: HuaHua
-version: 1.7.2
+version: 1.7.3
 tags: [Qoder, 任务管理, 重命名, 工作区, SQLite, 定时任务, 自动化]
 license: MIT
 homepage: https://github.com/HuaHua-Technophile/qoder-task-manager

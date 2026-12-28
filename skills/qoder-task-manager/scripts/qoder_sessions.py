@@ -19,9 +19,10 @@ import sys
 import time
 import unicodedata
 import uuid
+from contextlib import closing
 from datetime import datetime, timedelta
 
-VERSION = '1.7.2'
+VERSION = '1.7.3'
 BACKUP_KEEP = 10
 
 # ---------------------------------------------------------------- 路径与基础
@@ -245,23 +246,19 @@ def find_workspace(con, key, include_deleted=False, local_only=False):
     return None, []
 
 
-def local_workspaces(con):
-    return [w for w in load_workspaces(con) if (w['workspace_source'] or '').startswith('local')]
-
-
 def session_rows(con, include_deleted=False, include_peer=True):
     cols = table_columns(con, 'chat_sessions')
     need = ['session_id', 'title', 'cwd', 'workspace_id', 'created_at', 'updated_at',
             'archived', 'deleted_at', 'extra_json', 'execution_target_json']
     sel = ', '.join(c for c in need if c in cols)
-    rows = list(con.execute(f'select {sel} from chat_sessions order by updated_at desc'))
+    rows = con.execute(f'select {sel} from chat_sessions order by updated_at desc')
     out_rows = []
     for r in rows:
         d = dict(r)
         d.setdefault('deleted_at', None)
         d.setdefault('archived', 0)
         d.setdefault('workspace_id', None)
-        d['_peer'] = is_peer_type(r, d)
+        d['_peer'] = is_peer_type(d)
         if not include_deleted and d.get('deleted_at'):
             continue
         if not include_peer and d['_peer']:
@@ -359,7 +356,14 @@ def parse_filter(expr):
     return conds
 
 
-def apply_filter(rows, conds):
+def apply_filter(rows, expr):
+    if not expr:
+        return rows
+    try:
+        conds = parse_filter(expr)
+    except FilterError as ex:
+        die(str(ex))
+
     def getv(row, field):
         if field == 'workspace_name':
             return row.get('_ws_name') or ''
@@ -450,14 +454,8 @@ def make_backup(db_path, tag='manual'):
     while os.path.exists(dst):
         dst = os.path.join(d, f'main.sqlite.bak-{tag}-{ts}-{n}')
         n += 1
-    src = sqlite3.connect(db_path)
-    try:
-        tgt = sqlite3.connect(dst)
-        with tgt:
-            src.backup(tgt)
-        tgt.close()
-    finally:
-        src.close()
+    with closing(sqlite3.connect(db_path)) as src, closing(sqlite3.connect(dst)) as tgt, tgt:
+        src.backup(tgt)
     prune_backups(db_path)
     return dst
 
@@ -512,7 +510,7 @@ def backup_row(con, table, key_col, key_value, base):
         'table': table,
         'key_column': key_col,
         'key_value': key_value,
-        'saved_at': int(time.time() * 1000),
+        'saved_at': now_ms(),
         'row': {k: row[k] for k in row.keys()},
     }
     path = os.path.join(base, 'items', f'{table}-{key_value}.json')
@@ -623,8 +621,7 @@ def cmd_doctor(args, con, db_path):
     # 6 影子任务
     try:
         rows = list(con.execute('select session_id, extra_json, execution_target_json from chat_sessions'))
-        peers = sum(1 for r in rows if is_peer_type(r, {'extra_json': r['extra_json'],
-                                                        'execution_target_json': r['execution_target_json']}))
+        peers = sum(is_peer_type(dict(r)) for r in rows)
         ratio = (peers / len(rows) * 100) if rows else 0
         add('影子任务', True, f'{peers}/{len(rows)} 条（{ratio:.0f}%），迁移与改名会自动跳过')
     except sqlite3.Error as ex:
@@ -713,53 +710,38 @@ def cmd_list(args, con, db_path):
     ws_map = {w['workspace_id']: w['name'] for w in load_workspaces(con, include_deleted=True)}
     stats = message_stats(con)
 
-    def scope(rows):
-        """六道筛子（不含 `--limit`），显示路与影子计数路共用同一份逻辑。
+    rows = session_rows(con, include_deleted=args.include_deleted)
+    if args.workspace:
+        ws, cands = find_workspace(con, args.workspace, include_deleted=True)
+        if not ws:
+            if cands:
+                die('工作区名不唯一，请用 --workspace 指定其中之一的 UUID：\n' +
+                    '\n'.join(f"  {w['workspace_id']}  {w['name']}  {primary_root(w)}" for w in cands))
+            die(f'未找到工作区: {args.workspace}')
+        rows = [r for r in rows if r['workspace_id'] == ws['workspace_id']]
 
-        顺序不能改：`_ws_name` 在 workspace 段之后赋值，`--filter` 里的
-        `workspace contains …` 依赖这个隐式前提。
-        """
-        if args.workspace:
-            ws, cands = find_workspace(con, args.workspace, include_deleted=True)
-            if not ws:
-                if cands:
-                    die('工作区名不唯一，请用 --workspace 指定其中之一的 UUID：\n' +
-                        '\n'.join(f"  {w['workspace_id']}  {w['name']}  {primary_root(w)}" for w in cands))
-                die(f'未找到工作区: {args.workspace}')
-            rows = [r for r in rows if r['workspace_id'] == ws['workspace_id']]
+    for r in rows:
+        r['_ws_name'] = ws_map.get(r['workspace_id'], '') or ''
 
-        for r in rows:
-            r['_ws_name'] = ws_map.get(r['workspace_id'], '') or ''
+    rows = apply_filter(rows, args.filter)
 
-        if args.filter:
-            try:
-                rows = apply_filter(rows, parse_filter(args.filter))
-            except FilterError as ex:
-                die(str(ex))
+    if args.cwd:
+        rows = [r for r in rows if args.cwd.lower() in (r['cwd'] or '').lower()]
+    if args.keyword:
+        kw = args.keyword.lower()
+        rows = [r for r in rows if kw in (r['title'] or '').lower()]
+    if args.since:
+        try:
+            cutoff = int(datetime.strptime(args.since, '%Y-%m-%d').timestamp() * 1000)
+        except ValueError:
+            die('--since 需要 YYYY-MM-DD 格式')
+        rows = [r for r in rows if (r['updated_at'] or 0) >= cutoff]
 
-        if args.cwd:
-            rows = [r for r in rows if args.cwd.lower() in (r['cwd'] or '').lower()]
-        if args.keyword:
-            kw = args.keyword.lower()
-            rows = [r for r in rows if kw in (r['title'] or '').lower()]
-        if args.since:
-            try:
-                cutoff = int(datetime.strptime(args.since, '%Y-%m-%d').timestamp() * 1000)
-            except ValueError:
-                die('--since 需要 YYYY-MM-DD 格式')
-            rows = [r for r in rows if (r['updated_at'] or 0) >= cutoff]
-        return rows
-
-    rows = scope(session_rows(con, include_deleted=args.include_deleted,
-                              include_peer=args.include_peer))
-
-    # 影子任务默认隐藏，但必须告诉用户「同一筛选范围内有多少条没显示」。
-    # 口径 = 若再加 --include-peer 会多出来的行数；必须在 --limit 之前算，
-    # 且不能用「全库总数 − 当前结果数」（那会把被关键词/limit 筛掉的本地任务也算成影子）。
+    # 同一筛选范围内先统计影子任务，再限制显示条数。
     peer_hidden = 0
     if not args.include_peer:
-        peer_hidden = sum(1 for r in scope(session_rows(con, include_deleted=args.include_deleted,
-                                                       include_peer=True)) if r['_peer'])
+        peer_hidden = sum(r['_peer'] for r in rows)
+        rows = [r for r in rows if not r['_peer']]
     hint = f'另有 {peer_hidden} 条影子任务未显示，加 --include-peer 查看' if peer_hidden else ''
 
     if args.limit:
@@ -997,11 +979,7 @@ def rename_export(args, con, db_path):
     for r in rows:
         w = ws_map.get(r['workspace_id'])
         r['_ws_name'] = w['name'] if w else ''
-    if args.filter:
-        try:
-            rows = apply_filter(rows, parse_filter(args.filter))
-        except FilterError as ex:
-            die(str(ex))
+    rows = apply_filter(rows, args.filter)
 
     reasons, skip = {}, {}
     since_ms = 0
@@ -1206,10 +1184,9 @@ def rename_apply(args, con, db_path):
         if mp:
             manifests.setdefault(sid, os.path.basename(mp))
 
-    w = connect(db_path, write=True)
     results = []
     ts = now_ms()
-    try:
+    with closing(connect(db_path, write=True)) as w:
         for sid, old, new in plan:
             try:
                 with w:   # 每条独立事务
@@ -1254,8 +1231,6 @@ def rename_apply(args, con, db_path):
                 results.append({'session_id': sid, 'title': t, 'status': 'failed', 'error': str(ex),
                                 'manifest': manifests.get(sid)})
                 out(f'[FAIL] {sid[:8]}  {ex}')
-    finally:
-        w.close()
 
     batch = write_batch_manifest(base, results, note='rename')
     ok_n = sum(1 for x in results if x['status'] == 'ok')
@@ -1660,6 +1635,21 @@ def undo_files(recs):
     return notes
 
 
+def insert_workspace(db_path, workspace_id, name, path):
+    now = now_ms()
+    row = {'workspace_id': workspace_id, 'name': name, 'workspace_source': 'local',
+           'root_paths_json': json.dumps([path], ensure_ascii=False), 'product_mode': 'coding',
+           'extra_json': json.dumps({'workspaceIcon': 'folder', 'workspaceColor': 'primary',
+                                     'workspaceIndexEnabled': True}, ensure_ascii=False),
+           'created_at': now, 'updated_at': now, 'archived': 0, 'deleted_at': None}
+    with closing(connect(db_path, write=True)) as w, w:
+        w.execute('insert into workspaces(workspace_id,name,workspace_source,root_paths_json,'
+                  'product_mode,extra_json,created_at,updated_at,archived,deleted_at) '
+                  'values(:workspace_id,:name,:workspace_source,:root_paths_json,'
+                  ':product_mode,:extra_json,:created_at,:updated_at,:archived,:deleted_at)', row)
+    return row
+
+
 def cmd_move(args, con, db_path):
     pending = None
     ws, cands = find_workspace(con, args.to, include_deleted=False, local_only=True)
@@ -1685,7 +1675,6 @@ def cmd_move(args, con, db_path):
         die('目标工作区没有根路径')
 
     et_id, reused = infer_et_id(con, ws['workspace_id'], root)
-    stats = message_stats(con)
     all_rows = session_rows(con, include_deleted=False, include_peer=False)
     rows = all_rows
     if args.skip_in_target:
@@ -1704,17 +1693,7 @@ def cmd_move(args, con, db_path):
                 warn(f"已在目标工作区，跳过：{', '.join(in_target)}"
                      f"（要重跑加 --no-skip-in-target）", 'NOTE')
         rows = [r for r in rows if any(r['session_id'].startswith(w) for w in want)]
-    if args.filter:
-        try:
-            rows = apply_filter(rows, parse_filter(args.filter))
-        except FilterError as ex:
-            die(str(ex))
-
-    # 默认跳过已在目标工作区的任务；--no-skip-in-target 时连它们一起重跑（例如只补搬文件）
-    if args.skip_in_target:
-        plan = [r for r in rows if r['workspace_id'] != ws['workspace_id']]
-    else:
-        plan = list(rows)
+    plan = apply_filter(rows, args.filter)
 
     def move_payload(applied, results, backup, removed_dirs):
         """move 的 JSON 契约：单文档，空结果也合法。"""
@@ -1758,31 +1737,13 @@ def cmd_move(args, con, db_path):
     ws_item = None
 
     if pending:
-        now = now_ms()
-        ws_extra = json.dumps({'workspaceIcon': 'folder', 'workspaceColor': 'primary',
-                               'workspaceIndexEnabled': True}, ensure_ascii=False)
-        w0 = connect(db_path, write=True)
-        try:
-            with w0:
-                w0.execute('insert into workspaces(workspace_id,name,workspace_source,root_paths_json,'
-                           'product_mode,extra_json,created_at,updated_at,archived,deleted_at) '
-                           'values(?,?,?,?,?,?,?,?,0,null)',
-                           (pending['id'], pending['name'], 'local',
-                            json.dumps([pending['path']], ensure_ascii=False), 'coding',
-                            ws_extra, now, now))
-        finally:
-            w0.close()
+        ws_row = insert_workspace(db_path, pending['id'], pending['name'], pending['path'])
         # 这行是本次操作插入的，回滚必须删掉，否则 rollback --batch 后留孤儿工作区
         mp_ws = os.path.join(base, 'items', f"workspaces-{pending['id']}.json")
-        ws_row = {'workspace_id': pending['id'], 'name': pending['name'],
-                  'workspace_source': 'local',
-                  'root_paths_json': json.dumps([pending['path']], ensure_ascii=False),
-                  'product_mode': 'coding', 'extra_json': ws_extra,
-                  'created_at': now, 'updated_at': now, 'archived': 0, 'deleted_at': None}
         with open(mp_ws, 'w', encoding='utf-8') as f:
             json.dump({'version': 1, 'table': 'workspaces', 'key_column': 'workspace_id',
                        'key_value': pending['id'], 'op': 'insert',
-                       'saved_at': int(time.time() * 1000), 'row': ws_row,
+                       'saved_at': now_ms(), 'row': ws_row,
                        'meta': {'reason': 'move --create'}}, f, ensure_ascii=False, indent=2)
         ws_item = {'manifest': os.path.basename(mp_ws), 'table': 'workspaces',
                    'title': pending['name'], 'status': 'inserted', 'op': 'insert'}
@@ -1797,9 +1758,8 @@ def cmd_move(args, con, db_path):
     # 用它清空目录才有效（原来在搬完后求值，removed 永远为空）。
     pre_dirs = {r['session_id']: find_project_dir(r['session_id']) for r in plan}
 
-    w = connect(db_path, write=True)
     results = []
-    try:
+    with closing(connect(db_path, write=True)) as w:
         for r in plan:
             sid = r['session_id']
             files = []
@@ -1808,7 +1768,7 @@ def cmd_move(args, con, db_path):
                 files = move_files_for_session(con, sid, r['cwd'], root, base, metadata_only)
                 row = con.execute('select * from chat_sessions where session_id=?', (sid,)).fetchone()
                 payload = {'version': 1, 'table': 'chat_sessions', 'key_column': 'session_id',
-                           'key_value': sid, 'saved_at': int(time.time() * 1000),
+                           'key_value': sid, 'saved_at': now_ms(),
                            'row': {k: row[k] for k in row.keys()}, 'files': files,
                            'meta': {'from_cwd': r['cwd'], 'to_root': root,
                                     'metadata_only': metadata_only}}
@@ -1847,8 +1807,6 @@ def cmd_move(args, con, db_path):
                                 'status': 'failed', 'error': str(ex),
                                 'manifest': None, 'files_moved': 0, 'memory_merged': 0})
                 out(f'[FAIL] {sid[:8]}  {ex}')
-    finally:
-        w.close()
 
     removed = []
     if not getattr(args, 'keep_orphans', False):
@@ -1967,8 +1925,8 @@ def cmd_repair(args, con, db_path):
     if not getattr(args, 'keep_orphans', False):
         removed = clean_orphan_dirs([cur for _r, cur, _w in plan],
                                     keep=[w for _r, _c, w in plan])
-    batch = write_batch_manifest(base, results, note='repair',
-                                 extra={'removed_dirs': removed})
+    write_batch_manifest(base, results, note='repair',
+                         extra={'removed_dirs': removed})
     ok_n = sum(1 for x in results if x['status'] == 'ok')
     out('')
     out(f'完成：修复 {ok_n}，失败 {len(results) - ok_n}')
@@ -2038,7 +1996,7 @@ def cmd_workspace(args, con, db_path):
                                       'root': primary_root(w)} for w in exists],
                            'applied': False, 'warnings': list(WARNINGS)})
                 return 0
-            out(f'同名工作区已存在，不再新建：')
+            out('同名工作区已存在，不再新建：')
             for w in exists:
                 src = 'local' if (w['workspace_source'] or '').startswith('local') else 'peer'
                 out(f"  {w['workspace_id']}  {w['name']}  [{src}]  {primary_root(w)}")
@@ -2061,7 +2019,6 @@ def cmd_workspace(args, con, db_path):
                 out('       如确认要在不存在路径上建工作区，加 --allow-missing。')
                 return 0
         new_id = str(uuid.uuid4())
-        now = now_ms()
         if not args.apply_flag:
             if args.json:
                 emit_json({'created': False, 'id': new_id, 'name': name, 'path': norm,
@@ -2074,19 +2031,7 @@ def cmd_workspace(args, con, db_path):
         gate_running(getattr(args, 'require_closed', False))
         bk = make_backup(db_path, 'wsnew')
         out(f'已备份: {os.path.basename(bk)}')
-        w = connect(db_path, write=True)
-        try:
-            with w:
-                w.execute('insert into workspaces(workspace_id,name,workspace_source,root_paths_json,'
-                          'product_mode,extra_json,created_at,updated_at,archived,deleted_at) '
-                          'values(?,?,?,?,?,?,?,?,0,null)',
-                          (new_id, name, 'local', json.dumps([norm], ensure_ascii=False),
-                           'coding', json.dumps({'workspaceIcon': 'folder',
-                                                 'workspaceColor': 'primary',
-                                                 'workspaceIndexEnabled': True}, ensure_ascii=False),
-                           now, now))
-        finally:
-            w.close()
+        insert_workspace(db_path, new_id, name, norm)
         out(f'已创建工作区 {name} -> {norm}')
         if args.json:
             emit_json({'created': True, 'id': new_id, 'name': name, 'path': norm,
@@ -2116,13 +2061,9 @@ def cmd_workspace(args, con, db_path):
         gate_running(getattr(args, 'require_closed', False))
         bk = make_backup(db_path, 'wsrename')
         out(f'已备份: {os.path.basename(bk)}')
-        w = connect(db_path, write=True)
-        try:
-            with w:
-                w.execute('update workspaces set name=?, updated_at=? where workspace_id=?',
-                          (args.new_name, now_ms(), ws['workspace_id']))
-        finally:
-            w.close()
+        with closing(connect(db_path, write=True)) as w, w:
+            w.execute('update workspaces set name=?, updated_at=? where workspace_id=?',
+                      (args.new_name, now_ms(), ws['workspace_id']))
         out('已重命名')
         if args.json:
             emit_json({'id': ws['workspace_id'], 'old': ws['name'], 'new': args.new_name,
@@ -2142,13 +2083,9 @@ def cmd_workspace(args, con, db_path):
             return 0
         gate_running(getattr(args, 'require_closed', False))
         bk = make_backup(db_path, 'wsarch')
-        w = connect(db_path, write=True)
-        try:
-            with w:
-                w.execute('update workspaces set archived=?, updated_at=? where workspace_id=?',
-                          (val, now_ms(), ws['workspace_id']))
-        finally:
-            w.close()
+        with closing(connect(db_path, write=True)) as w, w:
+            w.execute('update workspaces set archived=?, updated_at=? where workspace_id=?',
+                      (val, now_ms(), ws['workspace_id']))
         out('已完成')
         if args.json:
             emit_json({'id': ws['workspace_id'], 'archive': val, 'applied': True,
@@ -2183,23 +2120,18 @@ def cmd_workspace(args, con, db_path):
         et = {'mode': 'local', 'host': {'id': 'local', 'kind': 'local', 'label': 'Local'},
               'workspace': {'id': et_id, 'path': root_new}}
         skipped = 0
-        w = connect(db_path, write=True)
-        try:
-            with w:
-                w.execute('update workspaces set root_paths_json=?, updated_at=? where workspace_id=?',
-                          (json.dumps([root_new], ensure_ascii=False), now_ms(), ws['workspace_id']))
-                for r in w.execute('select session_id, extra_json, execution_target_json '
-                                   'from chat_sessions where workspace_id=?',
-                                   (ws['workspace_id'],)).fetchall():
-                    if is_peer_type(None, {'extra_json': r['extra_json'],
-                                           'execution_target_json': r['execution_target_json'] or ''}):
-                        skipped += 1
-                        continue
-                    w.execute('update chat_sessions set cwd=?, execution_target_json=? where session_id=?',
-                              (root_new, json.dumps(et, ensure_ascii=False, separators=(',', ':')),
-                               r['session_id']))
-        finally:
-            w.close()
+        with closing(connect(db_path, write=True)) as w, w:
+            w.execute('update workspaces set root_paths_json=?, updated_at=? where workspace_id=?',
+                      (json.dumps([root_new], ensure_ascii=False), now_ms(), ws['workspace_id']))
+            for r in w.execute('select session_id, extra_json, execution_target_json '
+                               'from chat_sessions where workspace_id=?',
+                               (ws['workspace_id'],)).fetchall():
+                if is_peer_type(dict(r)):
+                    skipped += 1
+                    continue
+                w.execute('update chat_sessions set cwd=?, execution_target_json=? where session_id=?',
+                          (root_new, json.dumps(et, ensure_ascii=False, separators=(',', ':')),
+                           r['session_id']))
         out('已改路径并级联更新' + (f'（跳过影子任务 {skipped} 条）' if skipped else ''))
         note = 'cwd 已改，项目目录未搬；如需恢复项目记忆请运行 repair（先干跑看清单）'
         out('')
@@ -2232,16 +2164,12 @@ def cmd_workspace(args, con, db_path):
         bk = make_backup(db_path, 'wsdel')
         out(f'已备份: {os.path.basename(bk)}')
         ts = now_ms()
-        w = connect(db_path, write=True)
-        try:
-            with w:
-                w.execute('update chat_sessions set deleted_at=?, archived=1, archived_at=? '
-                          'where workspace_id=? and deleted_at is null',
-                          (ts, ts, ws['workspace_id']))
-                w.execute('update workspaces set deleted_at=?, archived=1, updated_at=? where workspace_id=?',
-                          (ts, ts, ws['workspace_id']))
-        finally:
-            w.close()
+        with closing(connect(db_path, write=True)) as w, w:
+            w.execute('update chat_sessions set deleted_at=?, archived=1, archived_at=? '
+                      'where workspace_id=? and deleted_at is null',
+                      (ts, ts, ws['workspace_id']))
+            w.execute('update workspaces set deleted_at=?, archived=1, updated_at=? where workspace_id=?',
+                      (ts, ts, ws['workspace_id']))
         out(f'已软删除工作区及 {len(alive)} 条任务')
         if args.json:
             emit_json({'id': ws['workspace_id'], 'name': ws['name'],
@@ -2373,10 +2301,9 @@ def rollback_items(args, con, db_path):
         return 0
 
     gate_running(getattr(args, 'require_closed', False))
-    w = connect(db_path, write=True)
     ok = fail = 0
     items = []
-    try:
+    with closing(connect(db_path, write=True)) as w:
         for p in paths:
             entry = {'path': p}
             try:
@@ -2403,8 +2330,6 @@ def rollback_items(args, con, db_path):
                 entry.update({'status': 'failed', 'error': str(ex)})
                 out(f'[FAIL] {os.path.basename(p)}  {ex}')
             items.append(entry)
-    finally:
-        w.close()
     out('')
     out(f'完成：恢复 {ok}，失败 {fail}')
     post_write_hint('回滚')
@@ -2580,24 +2505,12 @@ def main(argv=None):
     CUSTOM_DB = is_custom_db(args.db, default)
     con = connect(db_path, write=False)
     try:
-        if args.cmd == 'doctor':
-            return cmd_doctor(args, con, db_path)
-        if args.cmd == 'list':
-            return cmd_list(args, con, db_path)
-        if args.cmd == 'rename':
-            return cmd_rename(args, con, db_path)
-        if args.cmd == 'repair':
-            return cmd_repair(args, con, db_path)
-        if args.cmd == 'move':
-            return cmd_move(args, con, db_path)
-        if args.cmd == 'workspace':
-            return cmd_workspace(args, con, db_path)
-        if args.cmd == 'backup':
-            return cmd_backup(args, con, db_path)
-        if args.cmd == 'rollback':
-            return cmd_rollback(args, con, db_path)
-        parser.print_help()
-        return 2
+        commands = {
+            'doctor': cmd_doctor, 'list': cmd_list, 'rename': cmd_rename,
+            'repair': cmd_repair, 'move': cmd_move, 'workspace': cmd_workspace,
+            'backup': cmd_backup, 'rollback': cmd_rollback,
+        }
+        return commands[args.cmd](args, con, db_path)
     finally:
         try:
             con.close()
